@@ -123,6 +123,15 @@ Menu **Classe** : des fenêtres flottantes que l’on peut déplacer.
 - Bouton **QR code** : collez une adresse (exercice, vidéo, site…) ; couleurs, fond transparent, libellé sous le code, QR cliquable. Le QR se place sur la page comme une image.
 - **Liens** : sélectionnez un texte ou une image puis **Ctrl+K** (ou « Lien… »). **Ctrl+clic** ouvre le lien ; en mode présentation, un simple clic suffit. Les liens restent cliquables dans le PDF exporté.
 
+### Activités en ligne (LearningApps, GeoGebra, H5P, YouTube…)
+
+- **Fichier › Activité en ligne (LearningApps…)…** : collez le **code d’intégration** (sur LearningApps : « Intégrer » › code `<iframe …>`) ou simplement le **lien** de l’activité, donnez-lui un titre si vous voulez, puis **Insérer**.
+- L’activité se joue **directement sur la page**, au doigt ou à la souris, et suit le zoom. Le bouton **Plein écran** de sa barre de titre l’affiche en grand pour la classe (**Échap** ou ✕ pour revenir).
+- Pour la **déplacer ou l’agrandir** : outil Sélectionner, cliquez sa **barre de titre** (verte) ; la carte de l’activité s’affiche avec sa poignée d’agrandissement. « Modifier… » change l’adresse ou le titre.
+- Elle a besoin d’**Internet** : hors ligne, un message s’affiche à sa place. On ne peut pas dessiner par-dessus.
+- Dans les **exports PNG et PDF** (et les miniatures), elle apparaît comme une **carte avec son QR code** ; dans le PDF, la carte est un lien cliquable.
+- Sécurité : PiVerDraw ne garde que l’**adresse** de l’activité (https, d’un autre site), jamais le code collé ; l’activité tourne dans un cadre isolé. Le site intégré voit ce que les élèves y font, comme s’ils l’ouvraient eux-mêmes ; vos listes de classe restent dans le navigateur.
+
 ## 9. Mode présentation
 
 Bouton **Présenter** : plein écran, sans menus, avec une petite barre (stylo, gomme, laser, main, sélection, page précédente / suivante). **Échap** pour quitter.

@@ -137,6 +137,24 @@ input[type=range]{accent-color:var(--accent);width:120px}
 .drop{position:absolute;inset:10px;border:2px dashed var(--accent);border-radius:14px;background:color-mix(in srgb,var(--accent) 12%,transparent);display:grid;place-items:center;font-weight:600;z-index:7;pointer-events:none}
 .texted{position:absolute;margin:0;padding:0;border:0;outline:1.5px dashed var(--accent);outline-offset:3px;background:transparent;resize:none;overflow:hidden;white-space:pre;line-height:1.25;font-weight:500;font-family:'IBM Plex Sans',system-ui,sans-serif;z-index:4;-webkit-user-select:text;user-select:text;min-width:40px}
 
+/* Activités intégrées : cadres au-dessus du canvas (sous les panneaux) */
+.embeds{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.emb{position:absolute;z-index:1;pointer-events:auto;background:#fff}
+.emb.off{visibility:hidden;pointer-events:none}
+.embeds.busy .emb{pointer-events:none}
+.emb iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+.embmsg{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:12px;text-align:center;font-size:14px;color:#4a5568;background:#f4f7fb}
+.embbar{display:none;align-items:center;gap:4px;height:46px;padding:0 6px 0 14px;background:var(--accent);color:var(--accent-ink)}
+.emb.tools .embbar{display:flex;position:absolute;left:0;right:0;bottom:100%;height:var(--bar);padding:0 4px;background:transparent;justify-content:flex-end;pointer-events:none}
+.emb.tools .embttl,.emb.tools .embclose{display:none}
+.embbar .btn{height:34px;min-width:34px;padding:0;justify-content:center;color:inherit;pointer-events:auto}
+.embbar .btn:hover:not(:disabled){background:rgba(255,255,255,.18)}
+.embttl{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emb.full{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;background:var(--panel)}
+.emb.full .embbar{display:flex;flex:none;padding-top:env(safe-area-inset-top,0px)}
+.emb.full .embfull{display:none}
+.emb.full iframe{flex:1;height:auto}
+.dlg .emcode{height:auto;min-height:92px;padding:8px 10px;resize:vertical;line-height:1.45;white-space:pre-wrap;word-break:break-all}
 /* Pages */
 .pages{grid-area:pages;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line);padding-right:env(safe-area-inset-right,0px)}
 .pages-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 8px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -413,6 +431,7 @@ input[type=range]{accent-color:var(--accent);width:120px}
         <span class="sub">Importer</span>
         <button role="menuitem" data-act="img">Images…</button>
         <button role="menuitem" data-act="pdf">PDF à annoter…</button>
+        <button role="menuitem" data-act="embed">Activité en ligne (LearningApps…)…</button>
         <hr>
         <span class="sub">Exporter</span>
         <button role="menuitem" data-act="png" data-needs="dl">Page en cours en PNG</button>
@@ -445,6 +464,7 @@ input[type=range]{accent-color:var(--accent);width:120px}
 
   <main class="stage" id="stage">
     <canvas id="cv" aria-label="Zone de dessin"></canvas>
+    <div class="embeds" id="embeds"></div>
     <div class="curtain" id="curtain" data-edge="bottom" hidden>
       <div class="cu-grip" role="slider" tabindex="0" aria-label="Rideau : tirer pour dévoiler le tableau" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="cu-ctl" role="group" aria-label="Côté du rideau"></span><span class="cu-dots" aria-hidden="true"></span></div>
       <p class="cu-hint">Tirez la poignée pour dévoiler le tableau</p>
@@ -471,6 +491,7 @@ input[type=range]{accent-color:var(--accent);width:120px}
       <label class="chk" data-g="snap" title="À la fin du trait, gardez la pointe immobile un instant : PiVerDraw propose une forme propre (droite, cercle, rectangle, triangle)."><input type="checkbox" id="snapChk"> Redresser les formes</label>
       <div class="grp" data-g="sel">
         <button class="btn line" id="selOpen" hidden title="Ouvrir le lien"><svg class="i" data-icon="ext"></svg><span class="lbl">Ouvrir le lien</span></button>
+        <button class="btn line" id="selFull" hidden title="Afficher l’activité en plein écran"><svg class="i" data-icon="fit"></svg><span class="lbl">Plein écran</span></button>
         <button class="btn line" id="selLink" hidden title="Ajouter ou modifier un lien cliquable (Ctrl+K)"><svg class="i" data-icon="link"></svg><span class="lbl">Lien…</span></button>
         <button class="btn line" id="selStraight" hidden title="Redresser : transforme le tracé en droite, cercle, rectangle ou triangle"><svg class="i" data-icon="shape"></svg><span class="lbl">Redresser</span></button>
         <button class="btn line" id="selDup" title="Dupliquer (Ctrl+D)"><svg class="i" data-icon="copy"></svg><span class="lbl">Dupliquer</span></button>
@@ -707,7 +728,7 @@ function sampleProject() {
 function normalize(d) {
   if (!d || !Array.isArray(d.pages) || !d.pages.length) throw new Error('format');
   const assets = (d.assets && typeof d.assets === 'object') ? d.assets : {};
-  const KNOWN = ['stroke', 'line', 'arrow', 'rect', 'ellipse', 'text', 'img'];
+  const KNOWN = ['stroke', 'line', 'arrow', 'rect', 'ellipse', 'text', 'img', 'embed'];
   const num = v => typeof v === 'number' && isFinite(v);
   const pages = d.pages.map(p => {
     const f = p && p.frame;
@@ -719,8 +740,15 @@ function normalize(d) {
       if ('ang' in q) { const { ang, ...rest } = q; q = (['stroke', 'line', 'arrow'].includes(q.t) && num(ang) && Math.abs(ang) < 100 && Math.abs(wrapPi(ang)) > 1e-4) ? { ...rest, ang: wrapPi(ang) } : rest; }   // borne : wrapPi bouclerait sur une valeur énorme   // angle mémorisé (traits, lignes, flèches)
       if ('gid' in q && !(typeof q.gid === 'string' && q.gid.length > 0 && q.gid.length <= 24)) { const { gid, ...rest } = q; q = rest; }
       for (const k of ['locked', 'clone']) if (k in q && q[k] !== true) { const { [k]: _x, ...rest } = q; q = rest; }
+      if (q.t === 'embed') {                          // activité intégrée : seulement une adresse https d'un autre site, une taille raisonnable, un titre court
+        const src = embedSafe(q.src); if (!src || !num(q.x) || !num(q.y) || !num(q.w) || !num(q.h)) return null;
+        const e = { t: 'embed', id: q.id, x: q.x, y: q.y, w: clamp(q.w, EMB_MIN_W, 6000), h: clamp(q.h, EMB_MIN_H, 6000), src };
+        if (typeof q.title === 'string' && q.title.trim()) e.title = q.title.trim().slice(0, 80);
+        for (const k of ['locked', 'clone', 'gid']) if (k in q) e[k] = q[k];
+        return e;
+      }
       return q;
-    });
+    }).filter(Boolean);
     return { id: p.id || uid(), bg: BGS.includes(p.bg) ? p.bg : 'blank', frame, objects };
   });
   const views = {};
@@ -795,7 +823,7 @@ function rawBounds(o) {                                              // cadre de
       b = [Math.min(o.x1, o.x2) - pad, Math.min(o.y1, o.y2) - pad, Math.max(o.x1, o.x2) + pad, Math.max(o.y1, o.y2) + pad]; break;
     }
     case 'text': { const t = textBox(o); b = [o.x, o.y, o.x + t.w, o.y + t.h]; break; }
-    case 'img': b = [o.x, o.y, o.x + o.w, o.y + o.h]; break;
+    case 'img': case 'embed': b = [o.x, o.y, o.x + o.w, o.y + o.h]; break;
     default: b = [0, 0, 0, 0];
   }
   rbCache.set(o, b); return b;
@@ -840,6 +868,7 @@ function xformObj(o, sx, sy, ox, oy, dx, dy) {
     case 'line': case 'arrow': case 'rect': case 'ellipse': return { ...o, x1: fx(o.x1), y1: fy(o.y1), x2: fx(o.x2), y2: fy(o.y2) };
     case 'text': return { ...o, x: fx(o.x), y: fy(o.y), size: Math.max(6, o.size * (Math.abs(sx) + Math.abs(sy)) / 2) };
     case 'img': return { ...o, x: fx(o.x), y: fy(o.y), w: o.w * sx, h: o.h * sy };
+    case 'embed': { const x0 = fx(o.x), x1 = fx(o.x + o.w), y0 = fy(o.y), y1 = fy(o.y + o.h); return { ...o, x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.max(EMB_MIN_W, Math.abs(x1 - x0)), h: Math.max(EMB_MIN_H, Math.abs(y1 - y0)) }; }
   }
   return o;
 }
@@ -861,6 +890,7 @@ function rotateObj(o, d, px, py) {                                   // tourne l
     case 'line': case 'arrow': return withAng({ ...o, x1: fx(o.x1, o.y1), y1: fy(o.x1, o.y1), x2: fx(o.x2, o.y2), y2: fy(o.x2, o.y2) }, d);
   }
   const r = rawBounds(o), cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, q = xformObj(o, 1, 1, 0, 0, fx(cx, cy) - cx, fy(cx, cy) - cy);
+  if (o.t === 'embed') return q;                                     // une activité ne pivote pas : seul son centre suit la rotation d'un groupe
   const a = wrapPi((o.rot || 0) + d); if (Math.abs(a) < 1e-4) { delete q.rot; return q; }
   return { ...q, rot: a };
 }
@@ -895,6 +925,7 @@ function selFrame(objs) {
   return { a, w: x1 - x0, h: y1 - y0, c: W((x0 + x1) / 2, (y0 + y1) / 2), tl: W(x0, y0), br: W(x1, y1), top: W((x0 + x1) / 2, y0), bot: W((x0 + x1) / 2, y1), toLocal: (x, y) => [x * ca + y * sa - x0, -x * sa + y * ca - y0] };
 }
 const ROT_OFF = 30;
+const canRot = objs => !objs.every(o => o.t === 'embed');
 function rotHandle(f, z) {                                          // poignée de rotation : au-dessus du cadre (en dessous si elle sortirait par le haut de l'écran)
   const ux = Math.sin(f.a), uy = -Math.cos(f.a), d = ROT_OFF / z, v = view(), lim = cssW < 700 ? 130 : 90;
   const up = { x: f.top.x + ux * d, y: f.top.y + uy * d, fx: f.top.x, fy: f.top.y };
@@ -977,6 +1008,7 @@ function drawObj(c, o, live) {
       if (im.complete && im.naturalWidth) c.drawImage(im, o.x, o.y, o.w, o.h);
       break;
     }
+    case 'embed': drawEmbedCard(c, o); break;
   }
   c.restore();
 }
@@ -1064,6 +1096,7 @@ function render() {
   const vis = { x0: -v.tx / z, y0: -v.ty / z, x1: (cssW - v.tx) / z, y1: (cssH - v.ty) / z };
   const dark = pg.bg === 'noir', acc = dark ? ACCENT_DARK : ACCENT;
   paintContent(ctx, pg, vis, { z, showFrame: !S.presenting, preview: G && (G.kind === 'erase' ? G.cur : G.preview), hide: S.editing && S.editing.id, faded: G && G.kind === 'erase' ? G.hit : null });
+  syncEmbeds();
   if (G && G.snap) { for (const q of G.snap) drawObj(ctx, q, true); } else if (G && G.temp) drawObj(ctx, G.temp, true);
   if (G && G.extra) for (const q of G.extra) drawObj(ctx, q, true);
   // sélection
@@ -1076,12 +1109,14 @@ function render() {
       const h = 10 / z; ctx.fillStyle = dark ? '#1e2a26' : '#fff'; ctx.lineWidth = 2 / z;
       ctx.fillRect(f.w / 2 - h / 2, f.h / 2 - h / 2, h, h); ctx.strokeRect(f.w / 2 - h / 2, f.h / 2 - h / 2, h, h);
       ctx.restore();
-      const rh = rotHandle(f, z);                                      // poignée de rotation
+      const rh = rotHandle(f, z), rotOK = canRot(objs);                // poignée de rotation (pas pour une activité seule)
+      if (rotOK) {
       ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.moveTo(rh.fx, rh.fy); ctx.lineTo(rh.x, rh.y); ctx.stroke();
       ctx.fillStyle = dark ? '#1e2a26' : '#fff'; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(rh.x, rh.y, 8 / z, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.lineWidth = 1.6 / z; ctx.beginPath(); ctx.arc(rh.x, rh.y, 3.4 / z, -2.3, 1.5); ctx.stroke();
       const ang = G && G.kind === 'rotate' ? G.tot : f.a;               // angle affiché pendant la rotation, et ensuite tant qu'il n'est pas nul
       if ((G && G.kind === 'rotate') || Math.abs(f.a) > 1e-3) { const deg = Math.round(((ang * 180 / Math.PI) % 360 + 360) % 360) % 360; ctx.fillStyle = acc; ctx.font = `600 ${13 / z}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(deg + '°', rh.x + 14 / z, rh.y); }
+      }
       if (objs.some(o => o.clone)) { ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(f.tl.x, f.tl.y, 10 / z, 0, TAU); ctx.fill(); ctx.fillStyle = dark ? '#06211f' : '#fff'; ctx.font = `700 ${15 / z}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('∞', f.tl.x, f.tl.y + .5 / z); }
       ctx.restore();
     }
@@ -1470,7 +1505,7 @@ function startGesture(tool, e, p, noLink) {
           const [lx, ly] = f.toLocal(p.x, p.y);                       // coordonnées dans le repère (tourné) du cadre
           if (Math.abs(lx - f.w) <= h && Math.abs(ly - f.h) <= h) { G = { kind: 'scale', pid, f, base, preview: new Map() }; break; }
           const rh = rotHandle(f, z);
-          if (Math.hypot(p.x - rh.x, p.y - rh.y) <= 16 / z) { const px = f.c.x, py = f.c.y; G = { kind: 'rotate', pid, base, px, py, r0: f.a, a0: Math.atan2(p.y - py, p.x - px), d: 0, tot: f.a, preview: new Map() }; break; }
+          if (canRot(base) && Math.hypot(p.x - rh.x, p.y - rh.y) <= 16 / z) { const px = f.c.x, py = f.c.y; G = { kind: 'rotate', pid, base, px, py, r0: f.a, a0: Math.atan2(p.y - py, p.x - px), d: 0, tot: f.a, preview: new Map() }; break; }
         }
       }
       let hit = null;
@@ -1967,7 +2002,7 @@ const custom = document.createElement('label'); custom.className = 'swatch custo
 custom.innerHTML = '<input type="color" id="colorInput" aria-label="Autre couleur" value="#16181d">'; swWrap.append(custom);
 function setColor(col) {
   if (S.tool === 'hl') S.hlColor = col; else S.color = col;
-  if (S.tool === 'select' && S.sel.size) { const m = new Map(selObjs().filter(o => o.t !== 'img').map(o => [o.id, { ...o, color: col }])); if (m.size) commit(() => { const pg = page(); pg.objects = pg.objects.map(o => m.get(o.id) || o); }); }
+  if (S.tool === 'select' && S.sel.size) { const m = new Map(selObjs().filter(o => o.t !== 'img' && o.t !== 'embed').map(o => [o.id, { ...o, color: col }])); if (m.size) commit(() => { const pg = page(); pg.objects = pg.objects.map(o => m.get(o.id) || o); }); }
   syncAll();
 }
 swWrap.addEventListener('click', e => { const b = e.target.closest('.swatch[data-color]'); if (b) setColor(b.dataset.color); });
@@ -1979,8 +2014,9 @@ $('#laserDur').addEventListener('input', e => {
   try { localStorage.setItem('piverdraw.laserMs', String(laserMs)); } catch (_) {}
 });
 $('#fill').addEventListener('change', e => { S.fill = e.target.checked; });
-$('#selOpen').onclick = () => { const o = selObjs()[0]; if (o) openLink(o.href); };
-$('#selLink').onclick = () => linkEditDialog();
+$('#selOpen').onclick = () => { const o = selObjs()[0]; if (o) openLink(o.t === 'embed' ? o.src : o.href); };
+$('#selLink').onclick = () => { const o = S.sel.size === 1 ? selObjs()[0] : null; if (o && o.t === 'embed') embedDialog(o); else linkEditDialog(); };
+$('#selFull').onclick = () => { const o = S.sel.size === 1 ? selObjs()[0] : null; if (o && o.t === 'embed') { S.sel.clear(); syncAll(); embFullscreen(o.id); } };
 $('#selRot').onclick = () => rotateSel(Math.PI / 2);
 $('#selUnrot').onclick = () => { const a = selAngle(selObjs()); if (Math.abs(a) > 1e-3) { rotateSel(-a); syncAll(); requestRender(); } }; $('#selGroup').onclick = toggleGroup; $('#selLock').onclick = lockSel; $('#selClone').onclick = toggleClone;
 $('#selStraight').onclick = straightenSel; $('#unlockAll').onclick = unlockAll;
@@ -2056,7 +2092,7 @@ function syncAll() {
   $$('[data-ptool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ptool === S.tool ? 'true' : 'false'));
   const kind = TOOL_KIND[S.tool], sel = S.tool === 'select' && S.sel.size > 0;
   const show = (g, on) => { const el = $(`[data-g="${g}"]`); if (el) el.hidden = !on; };
-  show('color', !!kind && kind !== 'eraser' || sel);
+  show('color', !!kind && kind !== 'eraser' || sel && selObjs().some(o => o.t !== 'img' && o.t !== 'embed'));   // images et activités n'ont pas de couleur
   show('size', !!kind);
   show('fill', S.tool === 'rect' || S.tool === 'ellipse');
   show('laser', S.tool === 'laser');
@@ -2066,11 +2102,12 @@ function syncAll() {
     pm.title = S.eraserMode === 'part' ? 'Gomme : partie du trait (cliquer pour passer à « trait entier »)' : 'Gomme : trait entier (cliquer pour passer à « partie »)'; }
   $('#laserDur').value = laserMs / 1000; $('#laserVal').textContent = (laserMs / 1000).toLocaleString('fr-FR') + ' s';
   show('sel', sel);
-  { const one = sel && S.sel.size === 1 ? selObjs()[0] : null, lk = one && (one.t === 'img' || one.t === 'text') ? safeHref(one.href) : '', so = $('#selOpen'), sl = $('#selLink'); so.hidden = !lk; if (lk) so.title = 'Ouvrir ' + hostOf(lk);
-    sl.hidden = !(one && (one.t === 'img' || one.t === 'text')); sl.querySelector('.lbl').textContent = lk ? 'Modifier le lien' : 'Lien…'; }
+  { const one = sel && S.sel.size === 1 ? selObjs()[0] : null, emb = !!one && one.t === 'embed', lk = emb ? one.src : one && (one.t === 'img' || one.t === 'text') ? safeHref(one.href) : '', so = $('#selOpen'), sl = $('#selLink'); so.hidden = !lk; if (lk) so.title = 'Ouvrir ' + hostOf(lk);
+    sl.hidden = !(one && (one.t === 'img' || one.t === 'text' || emb)); sl.querySelector('.lbl').textContent = emb ? 'Modifier…' : lk ? 'Modifier le lien' : 'Lien…'; sl.title = emb ? 'Changer l’adresse ou le titre de l’activité' : 'Ajouter ou modifier un lien cliquable (Ctrl+K)';
+    $('#selFull').hidden = !emb; }
   show('snap', S.tool === 'pen' || S.tool === 'hl'); $('#snapChk').checked = S.snapOn;
   { const L = sel ? selObjs() : [], gs = new Set(L.map(o => o.gid)), setB = (id, on) => { $(id).hidden = !on; };
-    setB('#selStraight', L.some(o => o.t === 'stroke')); setB('#selGroup', L.length >= 2 || L.some(o => o.gid));
+    setB('#selStraight', L.some(o => o.t === 'stroke')); setB('#selRot', canRot(L)); if (!canRot(L)) setB('#selUnrot', false); setB('#selGroup', L.length >= 2 || L.some(o => o.gid));
     { const a = L.length ? selAngle(L) : 0, deg = Math.round(((a * 180 / Math.PI) % 360 + 360) % 360) % 360; setB('#selUnrot', Math.abs(a) > 1e-3);
       $('#selUnrot').title = 'Revenir à la position de départ (0°) — angle actuel : ' + deg + '°'; }
     const isG = L.length >= 1 && gs.size === 1 && !gs.has(undefined), g = $('#selGroup');
@@ -2190,7 +2227,7 @@ $('#btnInst').onclick = e => { e.stopPropagation(); menu(instMenu, instMenu.hidd
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.menuwrap')) closeMenus(); });
 fileMenu.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; closeMenus();
-  ({ lib: libDialog, new: newBoard, open: () => $('#fileProj').click(), save: saveProject, img: () => $('#fileImg').click(), pdf: () => $('#filePdf').click(), png: exportPNG, pdfout: exportPDF, install: installApp })[b.dataset.act]();
+  ({ lib: libDialog, new: newBoard, open: () => $('#fileProj').click(), save: saveProject, img: () => $('#fileImg').click(), pdf: () => $('#filePdf').click(), embed: () => embedDialog(), png: exportPNG, pdfout: exportPDF, install: installApp })[b.dataset.act]();
 });
 instMenu.addEventListener('click', e => {
   const b = e.target.closest('[data-inst]'); if (!b) return; closeMenus();
@@ -2237,6 +2274,7 @@ function renderExport(pg, maxPx, maxScale) {
 const toBlob = (c, type, q) => new Promise(res => c.toBlob(res, type, q));
 async function exportPNG() {
   if (S.editing) commitText();
+  await embedsReady();
   const { canvas } = renderExport(page(), 4096, 2), blob = await toBlob(canvas, 'image/png');
   if (!blob) { toast('Export impossible.'); return; }
   await saveFile(safeName() + '-page-' + (S.cur + 1) + '.png', blob);
@@ -2244,12 +2282,13 @@ async function exportPNG() {
 async function exportPDF() {
   if (S.editing) commitText();
   const pgs = S.proj.pages, out = [];
+  await embedsReady();
   try {
     for (let i = 0; i < pgs.length; i++) {
       toast('Création du PDF… page ' + (i + 1) + ' / ' + pgs.length, true); await new Promise(r => setTimeout(r, 10));
       const { canvas, r } = renderExport(pgs[i], 3200, 2), blob = await toBlob(canvas, 'image/jpeg', .9);
       const H = r.h * PT, links = [];
-      for (const o of pgs[i].objects) if ((o.t === 'text' || o.t === 'img') && safeHref(o.href)) { const b = boundsOf(o); links.push({ url: safeHref(o.href), x0: (b[0] - r.x) * PT, y0: H - (b[3] - r.y) * PT, x1: (b[2] - r.x) * PT, y1: H - (b[1] - r.y) * PT }); }
+      for (const o of pgs[i].objects) { const url = o.t === 'embed' ? embedSafe(o.src) : (o.t === 'text' || o.t === 'img') ? safeHref(o.href) : ''; if (url) { const b = boundsOf(o); links.push({ url, x0: (b[0] - r.x) * PT, y0: H - (b[3] - r.y) * PT, x1: (b[2] - r.x) * PT, y1: H - (b[1] - r.y) * PT }); } }
       out.push({ w: r.w * PT, h: H, iw: canvas.width, ih: canvas.height, jpeg: new Uint8Array(await blob.arrayBuffer()), links });
     }
     hideToast(); await saveFile(safeName() + '.pdf', buildPDF(out));
@@ -2518,6 +2557,179 @@ function linkEditDialog() {
   sync(); input.focus(); input.select();
 }
 
+/* ───────── Activités intégrées (LearningApps, GeoGebra, H5P, YouTube…) ─────────
+   On ne garde JAMAIS le code HTML collé : seulement l'adresse (src) de l'iframe, en https et d'un autre site que PiVerDraw.
+   L'objet « embed » est dessiné sur le canvas comme une carte (titre, site, QR code) : c'est ce que montrent les exports,
+   les miniatures et l'écran quand l'activité est sélectionnée. Par-dessus, un vrai cadre (iframe isolée) rend l'activité
+   jouable ; il suit le zoom et le déplacement de la page. */
+const EMB_MIN_W = 160, EMB_MIN_H = 120;
+const embBar = o => clamp(o.h * .1, 32, 72);                       // hauteur de la barre de titre (unités de la page)
+const EMB_SITES = [[/(^|\.)learningapps\.org$/, 'LearningApps'], [/(^|\.)(youtube(-nocookie)?\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)geogebra\.org$/, 'GeoGebra'],
+  [/(^|\.)h5p\.(org|com)$/, 'H5P'], [/(^|\.)wooclap\.com$/, 'Wooclap'], [/(^|\.)genial\.ly$/, 'Genially'], [/(^|\.)padlet\.com$/, 'Padlet'], [/(^|\.)vimeo\.com$/, 'Vimeo'],
+  [/(^|\.)quizlet\.com$/, 'Quizlet'], [/(^|\.)canva\.com$/, 'Canva'], [/(^|\.)wordwall\.net$/, 'Wordwall'], [/(^|\.)phet\.colorado\.edu$/, 'PhET']];
+function siteName(u) { const h = hostOf(u).toLowerCase(); for (const [re, n] of EMB_SITES) if (re.test(h)) return n; return h.replace(/^www\./, ''); }
+function embedSafe(u) {                            // adresse acceptée dans un cadre : https, sans identifiants, autre origine que PiVerDraw
+  const s = safeHref(u); if (!s || !/^https:\/\//i.test(s)) return '';
+  try { const x = new URL(s); if (x.host === location.host || x.username || x.password) return ''; return x.href; } catch (_) { return ''; }
+}
+function embedFix(u) {                             // liens de partage → adresse d'intégration (LearningApps, YouTube)
+  let x; try { x = new URL(u); } catch (_) { return u; }
+  const h = x.hostname.replace(/^www\./, '').toLowerCase();
+  if (h === 'learningapps.org') {
+    const id = (x.pathname.match(/^\/(?:view)?(\d+)\/?$/) || [])[1];
+    if (id) return 'https://learningapps.org/watch?app=' + id;
+    if (/^\/display$/.test(x.pathname) && x.searchParams.get('v')) return 'https://learningapps.org/watch?v=' + encodeURIComponent(x.searchParams.get('v'));
+  }
+  let yt = '';
+  if (h === 'youtu.be') yt = x.pathname.slice(1).split('/')[0];
+  else if (/^(m\.)?youtube\.com$/.test(h)) yt = x.pathname === '/watch' ? (x.searchParams.get('v') || '') : ((x.pathname.match(/^\/(?:shorts|live)\/([\w-]+)/) || [])[1] || '');
+  if (yt && /^[\w-]{6,20}$/.test(yt)) return 'https://www.youtube-nocookie.com/embed/' + yt;
+  return x.href;
+}
+function embedSrc(raw) {                           // code d'intégration ou adresse collés → adresse https sûre (ou '')
+  const t = String(raw || '').trim(); if (!t) return '';
+  let u;
+  if (/<\s*iframe\b/i.test(t)) {
+    const m = t.match(/<\s*iframe\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/i);
+    if (!m) return ''; u = (m[1] ?? m[2] ?? m[3] ?? '').trim();
+  } else if (/^</.test(t)) return '';             // autre code HTML (script, div…) : refusé
+  else u = t;
+  u = u.replace(/&amp;/gi, '&'); if (u.startsWith('//')) u = 'https:' + u;
+  u = normalizeLink(u); if (/^http:\/\//i.test(u)) u = 'https://' + u.slice(7);   // un cadre http serait bloqué par le navigateur
+  return embedSafe(embedFix(embedSafe(u)));
+}
+// Carte dessinée (exports, miniatures, sélection, hors ligne)
+const embQrCache = new Map(); let embQrWait = false;
+function embQr(src) {
+  if (embQrCache.has(src)) return embQrCache.get(src);
+  if (!window.qrcode) {
+    if (!embQrWait) { embQrWait = true; loadQr().then(() => { embQrWait = false; requestRender(); markAllThumbs(); }).catch(() => { embQrWait = false; }); }
+    return null;
+  }
+  let c = null; try { c = qrDraw(qrModel(src), 512, '#16181d'); } catch (_) {}
+  embQrCache.set(src, c); return c;
+}
+async function embedsReady() {                     // avant un export : le QR code des cartes doit être prêt
+  if (!S.proj.pages.some(p => p.objects.some(o => o.t === 'embed'))) return;
+  try { await loadQr(); } catch (_) {}
+}
+function fitLine(c, t, maxW) { if (c.measureText(t).width <= maxW) return t; while (t.length > 1 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
+function drawEmbedCard(c, o) {
+  const { x, y, w, h } = o, b = embBar(o), r = Math.min(16, b * .35), pad = Math.max(10, Math.min(w, h) * .05);
+  const shape = () => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  shape(); c.fillStyle = '#f4f7fb'; c.fill();
+  c.save(); shape(); c.clip(); c.fillStyle = ACCENT; c.fillRect(x, y, w, b); c.restore();
+  shape(); c.lineWidth = 2; c.strokeStyle = '#b4c0d3'; c.stroke();
+  c.textBaseline = 'middle'; c.textAlign = 'left';
+  c.fillStyle = '#ffffff'; c.font = `600 ${b * .44}px ${FONT}`;
+  c.fillText(fitLine(c, '▶  ' + (o.title || siteName(o.src)), w - b * .8), x + b * .4, y + b / 2);
+  const by = y + b, bh = h - b, qs = Math.min(bh - 2 * pad, w * .38), q = embQr(o.src);
+  if (q && qs > 40) c.drawImage(q, x + w - pad - qs, by + (bh - qs) / 2, qs, qs);
+  const tw = w - 3 * pad - (q && qs > 40 ? qs : 0); if (tw < 60) return;
+  const fs = clamp(Math.min(bh * .1, tw * .068), 9, 40), lines = [
+    [`700 ${fs * 1.15}px ${FONT}`, '#16181d', 'Activité en ligne'],
+    [`500 ${fs}px ${FONT}`, '#0b7a75', siteName(o.src)],
+    [`400 ${fs * .8}px "IBM Plex Mono", ui-monospace, monospace`, '#4a5568', qrLabel(o.src)],
+    [`400 ${fs * .85}px ${FONT}`, '#4a5568', q && qs > 40 ? 'Scannez le QR code ou ouvrez le lien.' : 'Ouvrez le lien pour la faire.']];
+  const lh = fs * 1.55, top = by + bh / 2 - lh * (lines.length - 1) / 2;
+  lines.forEach(([font, col, t], i) => { c.font = font; c.fillStyle = col; c.fillText(fitLine(c, t, tw), x + pad, top + i * lh); });
+}
+// Cadres vivants au-dessus du canvas
+const embLayer = $('#embeds'), embEls = new Map();
+let embFull = null;                                 // id de l'activité affichée en plein écran
+const EMB_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation allow-modals';
+function embMake(o) {
+  const el = document.createElement('div'); el.className = 'emb'; el.dataset.id = o.id;
+  const bar = document.createElement('div'); bar.className = 'embbar';
+  const ttl = document.createElement('span'); ttl.className = 'embttl';
+  const mk = (cls, icon, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = ico(icon); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
+  const id = o.id, cur = () => S.proj.pages.flatMap(p => p.objects).find(q => q.id === id);
+  const bOpen = mk('embopen', 'ext', 'Ouvrir dans un nouvel onglet', () => { const q = cur(); if (q) openLink(q.src); });
+  const bFull = mk('embfull', 'fit', 'Plein écran', () => embFullscreen(id));
+  const bClose = mk('embclose', 'close', 'Quitter le plein écran (Échap)', () => embFullscreen(null));
+  bar.append(ttl, bOpen, bFull, bClose);
+  const fr = document.createElement('iframe'); fr.setAttribute('sandbox', EMB_SANDBOX);
+  fr.setAttribute('allow', 'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write'); fr.setAttribute('allowfullscreen', '');
+  fr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  const msg = document.createElement('p'); msg.className = 'embmsg'; msg.textContent = 'Activité indisponible hors ligne : elle s’affichera dès le retour de la connexion.';
+  el.append(bar, fr, msg);
+  return { el, bar, ttl, fr, msg, src: '' };
+}
+function syncEmbeds() {
+  if (!S.proj) return;
+  const pg = page(), v = view(), z = v.z, online = navigator.onLine !== false, all = new Set(), pv = G && G.kind !== 'erase' ? G.preview : null;
+  for (const p of S.proj.pages) for (const o of p.objects) if (o.t === 'embed') all.add(o.id);
+  for (const [id, e] of embEls) if (!all.has(id)) { e.el.remove(); embEls.delete(id); if (embFull === id) embFull = null; }
+  const here = new Set();
+  for (const o0 of pg.objects) {
+    if (o0.t !== 'embed') continue;
+    const o = (pv && pv.get && !Array.isArray(pv.get(o0.id)) && pv.get(o0.id)) || o0; here.add(o.id);
+    let e = embEls.get(o.id); if (!e) { e = embMake(o); embEls.set(o.id, e); embLayer.append(e.el); }
+    const name = o.title || siteName(o.src); e.ttl.textContent = name; e.fr.title = 'Activité : ' + name;
+    if (online && e.src !== o.src) { e.src = o.src; e.fr.src = o.src; }
+    e.msg.hidden = online || !!e.src; e.fr.hidden = !e.src;
+    const full = embFull === o.id, b = embBar(o), bw = o.w * z, bh = (o.h - b) * z;
+    const editing = !S.presenting && S.tool === 'select' && S.sel.has(o.id);   // sélectionnée : on montre la carte et ses poignées
+    const tiny = bw < 80 || bh < 50;                                             // trop petite à l'écran : la carte suffit
+    e.el.classList.toggle('full', full);
+    e.el.classList.toggle('off', !full && (editing || tiny || (S.editing && S.editing.id === o.id)));
+    e.el.classList.toggle('tools', !full && b * z >= 34);                        // boutons dans la barre de titre quand elle est assez haute
+    e.el.style.cssText = full ? '' : `left:${v.tx + o.x * z}px;top:${v.ty + (o.y + b) * z}px;width:${bw}px;height:${bh}px;--bar:${b * z}px`;
+  }
+  for (const [id, e] of embEls) if (!here.has(id)) { e.el.classList.add('off'); e.el.classList.remove('full'); }
+  embLayer.classList.toggle('busy', !!G);         // pendant un geste sur le tableau, les cadres ne captent pas le pointeur
+}
+function embFullscreen(id) {
+  embFull = id; syncEmbeds();
+  if (id) { const e = embEls.get(id); if (e) e.bar.querySelector('.embclose').focus(); }
+}
+window.addEventListener('online', () => requestRender()); window.addEventListener('offline', () => requestRender());
+// Boîte d'insertion (ou de modification)
+function embedDialog(target) {
+  if (S.presenting) return;
+  if (S.editing) commitText();
+  const m = $('#modal'); m.textContent = '';
+  const v = document.createElement('div'); v.className = 'veil'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
+  const d = document.createElement('div'); d.className = 'dlg share'; d.tabIndex = -1;
+  d.innerHTML = '<h2></h2>' +
+    '<label class="lab" for="emCode">Code d’intégration ou adresse de l’activité</label>' +
+    '<textarea id="emCode" class="field emcode" rows="4" spellcheck="false" autocomplete="off" placeholder="Collez ici le code « &lt;iframe …&gt; » (LearningApps : Intégrer › code) ou simplement le lien de l’activité"></textarea>' +
+    '<p class="qrhint" id="emHint" role="status"></p>' +
+    '<label class="lab" for="emTitle">Titre affiché (facultatif)</label>' +
+    '<input id="emTitle" class="field" type="text" maxlength="80" autocomplete="off" style="font-family:var(--font-ui);font-size:14px;margin-bottom:12px">' +
+    '<p class="note">Fonctionne avec LearningApps, GeoGebra, H5P, Wooclap, Genially, YouTube… Seule l’adresse est conservée : aucun code n’est exécuté dans PiVerDraw. L’activité a besoin d’Internet ; les exports PNG et PDF montrent une carte avec son QR code.</p>' +
+    '<div class="acts"><button type="button" class="btn line" id="emCancel">Annuler</button><button type="button" class="btn primary" id="emOk"></button></div>';
+  $('h2', d).textContent = target ? 'Modifier l’activité' : 'Insérer une activité en ligne';
+  v.setAttribute('aria-label', $('h2', d).textContent); v.append(d); m.append(v);
+  const code = $('#emCode', d), ttl = $('#emTitle', d), hint = $('#emHint', d), ok = $('#emOk', d);
+  ok.textContent = target ? 'Enregistrer' : 'Insérer';
+  if (target) { code.value = target.src; ttl.value = target.title || ''; }
+  const sync = () => {
+    const src = embedSrc(code.value), raw = code.value.trim(); ok.disabled = !src;
+    hint.textContent = !raw ? '' : src ? 'Activité trouvée : ' + siteName(src) + ' — ' + qrLabel(src)
+      : /^\s*</.test(raw) && !/<\s*iframe\b/i.test(raw) ? 'Seul un code « <iframe …> » est accepté.' : 'Adresse non reconnue : il faut un lien https vers un autre site.';
+    ttl.placeholder = src ? siteName(src) : 'Ex. : Les fractions';
+  };
+  function submit() {
+    const src = embedSrc(code.value); if (!src) return;
+    const title = ttl.value.trim().slice(0, 80); closeDialog();
+    if (target) {
+      commit(() => { const pg = page(); pg.objects = pg.objects.map(o => { if (o.id !== target.id) return o; const q = { ...o, src }; if (title) q.title = title; else delete q.title; return q; }); });
+      toast('Activité modifiée.'); return;
+    }
+    const vw = view(), f = page().frame, w = Math.round(Math.min(960, f.w * .62)), h = Math.round(w * .66), cx = (cssW / 2 - vw.tx) / vw.z, cy = (cssH / 2 - vw.ty) / vw.z;
+    const o = { t: 'embed', id: uid(), x: cx - w / 2, y: cy - h / 2, w, h, src }; if (title) o.title = title;
+    commit(() => { page().objects.push(o); S.sel.clear(); }); setTool('select');
+    toast('Activité placée. Pour la déplacer ou l’agrandir, cliquez sa barre de titre.');
+  }
+  code.addEventListener('input', sync); ttl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+  code.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } });
+  ok.onclick = submit; $('#emCancel', d).onclick = closeDialog;
+  v.addEventListener('pointerdown', e => { if (e.target === v) closeDialog(); });
+  sync(); code.focus(); code.select();
+}
+
 /* ───────── Fichiers : import ───────── */
 function fileToImage(file) {
   return new Promise((res, rej) => {
@@ -2632,6 +2844,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 
 /* ───────── Clavier ───────── */
 window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && embFull) { e.preventDefault(); embFullscreen(null); return; }
   if (e.key === 'Escape' && $('#modal').firstChild) { closeDialog(); return; }
   const tag = (e.target.tagName || '');
   if (tag === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox' || tag === 'TEXTAREA' || tag === 'SELECT') { if (e.key === 'Escape') e.target.blur(); return; }
@@ -3270,7 +3483,7 @@ async function init() {
   fit();
 }
 init();
-if (window.__PIVERDRAW_TEST__) window.__piverdraw = { S, page, view, selFrame, selAngle, rotHandle, exportRect, buildPDF, TM, DR, CL, CU, CLS, recognizeShape, rotateObj, boundsOf, hitObj, commit, addObject, requestRender, loadProject, serialize, normalize, renderExport };
+if (window.__PIVERDRAW_TEST__) window.__piverdraw = { S, page, view, embedSrc, embedDialog, embFullscreen, syncEmbeds, selFrame, selAngle, rotHandle, exportRect, buildPDF, TM, DR, CL, CU, CLS, recognizeShape, rotateObj, boundsOf, hitObj, commit, addObject, requestRender, loadProject, serialize, normalize, renderExport };
 })();
 </script>
 
