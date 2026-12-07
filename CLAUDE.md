@@ -149,6 +149,7 @@ Playwright + Chromium, sans framework : chaque fichier est un script Node qui af
 | t22 | liens et édition sur du texte tourné, copier/coller |
 | t23 | écriture manuscrite regroupée (mot = un groupe, pause/éloignement/surligneur, annulation, dégrouper, persistance, tactile 360 px) |
 | t25 | effacer la page (panneau des pages, verrouillés conservés, annulation), angle mémorisé et bouton 0°, aimant sur l'angle réel, cadre orienté et agrandissement tourné, groupes, persistance, import piégé de `ang`, 360 px |
+| t28 | barre de présentation : boutons de 46 px dès 700 px, nom de l'outil affiché 2 s au changement d'outil (caché quand le menu Classe est ouvert), barre entière dans l'écran à 360 px (boutons de 34 px) |
 | t27 | activités intégrées : lecture du code collé (iframe, liens LearningApps et YouTube convertis, refus de script, javascript:, data:, même site, identifiants), import piégé, cadre isolé placé sur la carte et qui suit le zoom, sélection (carte, pas de rotation), déplacer/agrandir, plein écran + Échap, export (carte + QR, lien PDF), hors ligne, présentation, autre page, suppression, 360 px |
 | t26 | revue d'interface : indicateur « ✓ Enregistré » (phrase complète en bulle), cibles ≥ 34 px, zoom réajusté au redimensionnement sauf zoom choisi, page sous le panneau des réglages, téléphone : fondu de la barre d'outils, pages et réglages repliables (mémorisés), appui long, 740 × 360 |
 | t24 | bandeau « nouvelle version » (affichage, Plus tard, Recharger enregistre le tableau, présentation, 360/412 px clair/sombre) |

@@ -245,6 +245,13 @@ input[type=range]{accent-color:var(--accent);width:120px}
 #app.present ~ .pbar{display:flex}
 .pbar .pct{font-family:var(--font-mono);font-size:12px;min-width:4em;text-align:center}
 .pbar .tool{width:38px;height:38px}
+@media (min-width:700px){.pbar .tool{width:46px;height:46px}.pbar svg.i{width:26px;height:26px}}
+.pbar .pname{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:5px 12px;border-radius:9px;font-size:15px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow)}
+.pbar .pname{opacity:0;transition:opacity .25s}
+.pbar .pname.show{opacity:1}
+.pbar .pname:empty,.pbar:has(.menu:not([hidden])) .pname{display:none}   /* le nom de l'outil s'efface après 2 s et ne cache jamais le menu Classe */
+@media (min-width:700px){.pbar .pct{font-size:14px}}
+@media (max-width:420px){.pbar{gap:0;padding:3px;max-width:calc(100vw - 8px)}.pbar .tool{width:34px;height:34px}.pbar .pct{min-width:2.8em;font-size:11px}.pbar .sep{margin:0 2px}}   /* téléphone : toute la barre tient dans l'écran */
 
 @media (max-width:360px){.top{padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}}
 @media (max-width:900px){
@@ -560,6 +567,7 @@ input[type=range]{accent-color:var(--accent);width:120px}
 </div>
 
 <div class="pbar" id="pbar" role="toolbar" aria-label="Présentation">
+  <span class="pname" id="pName" aria-hidden="true"></span>
   <button class="tool" id="pPrev" aria-label="Page précédente" title="Page précédente (←)"><svg class="i" data-icon="left"></svg></button>
   <span class="pct" id="pCount">1 / 1</span>
   <button class="tool" id="pNext" aria-label="Page suivante" title="Page suivante (→)"><svg class="i" data-icon="right"></svg></button>
@@ -666,6 +674,14 @@ const SIZE_CFG = {
   eraser: { min: 6, max: 90, def: 24, label: 'Taille' }
 };
 const TOOL_KIND = { pen: 'pen', hl: 'hl', line: 'shape', arrow: 'shape', rect: 'shape', ellipse: 'shape', text: 'text', eraser: 'eraser' };
+/* Présentation : en changeant d'outil, son nom s'affiche 2 s au-dessus de la barre (lisible de loin, sans encombrer le tableau) */
+let pNameTool = null, pNameT = 0;
+function pNameShow() {
+  const el = $('#pName'), key = S.presenting ? S.tool : null; if (key === pNameTool) return; pNameTool = key;
+  clearTimeout(pNameT); el.classList.remove('show'); if (!key) return;
+  el.textContent = PNAME[key] || ''; el.classList.add('show'); pNameT = setTimeout(() => el.classList.remove('show'), 2000);
+}
+const PNAME = { select: 'Sélection', hand: 'Déplacer la page', pen: 'Stylo', hl: 'Surligneur', eraser: 'Gomme', line: 'Ligne', arrow: 'Flèche', rect: 'Rectangle', ellipse: 'Ellipse', text: 'Texte', laser: 'Pointeur laser' };
 const HINTS = {
   select: 'Cliquez un objet, ou tracez un cadre pour en sélectionner plusieurs. Poignée ronde : pivoter.',
   hand: 'Faites glisser pour déplacer la page. Molette : défiler, Ctrl + molette : zoom.',
@@ -2090,6 +2106,7 @@ function syncAll() {
   if (!S.proj) return;
   $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === S.tool ? 'true' : 'false'));
   $$('[data-ptool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ptool === S.tool ? 'true' : 'false'));
+  pNameShow();
   const kind = TOOL_KIND[S.tool], sel = S.tool === 'select' && S.sel.size > 0;
   const show = (g, on) => { const el = $(`[data-g="${g}"]`); if (el) el.hidden = !on; };
   show('color', !!kind && kind !== 'eraser' || sel && selObjs().some(o => o.t !== 'img' && o.t !== 'embed'));   // images et activités n'ont pas de couleur
